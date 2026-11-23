@@ -2,6 +2,7 @@ import logging
 import logging.config
 import os
 from pathlib import Path
+import traceback
 
 import click
 import json
@@ -108,6 +109,12 @@ class CheckQCHandler(tornado.web.RequestHandler):
                     "to analyze is available in the qc config?"
                 )
             )
+        except Exception as e:
+            output = traceback.format_exc()
+            error_msg = f"An error occurred while processing the QC request: {str(e)} \n{output}"
+            log.error(error_msg)
+            self._write_error(status_code=500, reason=error_msg)
+
 
 
 class WebApp(object):
