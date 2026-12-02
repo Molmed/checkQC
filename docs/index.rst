@@ -273,6 +273,8 @@ of optional arguments that can be passed to the service.
     --config PATH      Path to the checkQC configuration file (optional)
     --log_config PATH  Path to the checkQC logging configuration file (optional)
     --debug            Enable debug mode.
+    --override_config  Path to a configuration file which can be called in the command line
+                       to overrride the configuration file used when starting the web service. (optional)
     --help             Show this message and exit.
 
 Once the webserver is running you can query the `/qc/` endpoint and get any errors and warnings back as json.
@@ -339,6 +341,9 @@ Here is an example how to query the endpoint, and what type of results it will r
       "version": "1.1.0"
   }
 
+Example with override config file:::
+    curl -s -w'\n' --get   --data-urlencode 'override_config=/path/to/override_config.yaml' \
+    'localhost:9999/qc/170726_D00118_0303_BCB1TVANXX'   | python -m json.tool
 
 Running CheckQC with Docker
 ---------------------------

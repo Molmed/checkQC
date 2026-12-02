@@ -253,6 +253,8 @@ Options:
   --config PATH      Path to the checkQC configuration file (optional)
   --log_config PATH  Path to the checkQC logging configuration file (optional)
   --debug            Enable debug mode.
+  --override_config  Path to a configuration file which can be called in the command line
+                     to overrride the configuration file used when starting the web service. (optional)
   --help             Show this message and exit.
 
 ```
@@ -319,4 +321,10 @@ $ curl -s -w'\n' localhost:9999/qc/170726_D00118_0303_BCB1TVANXX | python -m jso
     "exit_status": 0,
     "version": "1.1.0"
 }
+```
+
+Example with override config file:
+```
+curl -s -w'\n' --get   --data-urlencode 'override_config=/path/to/override_config.yaml' \
+'localhost:9999/qc/170726_D00118_0303_BCB1TVANXX'   | python -m json.tool
 ```

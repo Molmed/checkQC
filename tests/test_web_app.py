@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlencode
 
 import tornado.web
 from tornado.testing import *
@@ -48,6 +49,37 @@ class TestWebAppWithNonUsefulConfig(AsyncHTTPTestCase):
     def test_qc_fail_fast_for_unknown_config(self):
         response = self.fetch('/qc/170726_D00118_0303_BCB1TVANXX')
         self.assertEqual(response.code, 500)
+
+
+class TestWebAppOverrideConfigFallback(AsyncHTTPTestCase):
+
+    def get_app(self):
+        routes = WebApp._routes(
+            monitoring_path="tests/resources/monitored_dir",
+            qc_config_file=str(
+                Path("checkQC/default_config/config.yaml").resolve()
+            ),
+        )
+        return tornado.web.Application(routes)
+
+    def assert_override_falls_back(self, override_path):
+        url = "/qc/170726_D00118_0303_BCB1TVANXX"
+        expected = self.fetch(url)
+        query = urlencode({"override_config": str(override_path)})
+        response = self.fetch(f"{url}?{query}")
+
+        self.assertEqual(expected.code, 200)
+        self.assertEqual(response.code, 200)
+        self.assertEqual(json.loads(response.body), json.loads(expected.body))
+
+    def test_missing_override_falls_back_to_startup_config(self):
+        self.assert_override_falls_back("/missing/config.yaml")
+
+    def test_incomplete_override_falls_back_to_startup_config(self):
+        incomplete_config = Path(
+            "tests/resources/incomplete_config.yaml"
+        ).resolve()
+        self.assert_override_falls_back(incomplete_config)
 
 
 class TestWebAppReadLengthNotInConfig(AsyncHTTPTestCase):
