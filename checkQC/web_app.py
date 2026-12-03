@@ -5,11 +5,13 @@ from pathlib import Path
 
 import click
 import json
+import jsonschema
 from json.decoder import JSONDecodeError
 
 import tornado.ioloop
 import tornado.web
 from tornado.web import url, HTTPError
+import yaml
 
 from checkQC.app import App, run_new_checkqc
 from checkQC.config import ConfigFactory
@@ -47,6 +49,37 @@ class CheckQCHandler(tornado.web.RequestHandler):
         self.finish({"reason": reason})
 
     def get(self, runfolder):
+        config_file = self.qc_config_file
+        override_config_file = None
+        override_config = self.get_query_argument("override_config", default=None)
+        if override_config:
+            override_path = Path(override_config).expanduser().resolve()
+            if override_path.is_file():
+                override_config_file = str(override_path)
+                config_file = override_config_file
+                try:
+                    ConfigFactory.from_config_path(config_file)
+                except (
+                    OSError,
+                    KeyError,
+                    ValueError,
+                    jsonschema.exceptions.ValidationError,
+                    yaml.YAMLError,
+                ) as error:
+                    log.warning(
+                        "Could not load override config %s (%s); "
+                        "using the web service config.",
+                        override_config_file,
+                        error,
+                    )
+                    override_config_file = None
+                    config_file = self.qc_config_file
+            else:
+                log.warning(
+                    "Override config %s is not a file; using the web service config.",
+                    override_path,
+                )
+
         if "downgrade" in self.request.query_arguments:
             self.downgrade_errors_for = self.get_query_argument("downgrade")
         if "useClosestReadLength" in self.request.query_arguments:
@@ -57,39 +90,54 @@ class CheckQCHandler(tornado.web.RequestHandler):
         else:
             self.demultiplexer = "bcl2fastq"
 
-        try:
+        def run_with_config(config_path):
             if self.demultiplexer == "bcl2fastq":
-                output = self._run_check_qc(
+                return self._run_check_qc(
                     self.monitor_path,
-                    self.qc_config_file,
+                    config_path,
                     runfolder,
                     self.downgrade_errors_for,
                     self.use_closest_read_length,
                 )
-            else:
-                runfolder_path = Path(self.monitor_path) / runfolder
-                if not runfolder_path.is_dir():
-                    raise RunfolderNotFoundError(
-                        f"Could not find runfolder: {runfolder_path}. "
-                        "Are you sure the path is correct?"
-                    )
 
-                exit_status, reports = run_new_checkqc(
-                    self.qc_config_file,
-                    runfolder_path,
-                    self.downgrade_errors_for,
-                    self.use_closest_read_length,
-                    self.demultiplexer,
+            runfolder_path = Path(self.monitor_path) / runfolder
+            if not runfolder_path.is_dir():
+                raise RunfolderNotFoundError(
+                    f"Could not find runfolder: {runfolder_path}. "
+                    "Are you sure the path is correct?"
                 )
 
-                output = {}
-                try:
-                    output["qc_reports"] = json.loads(reports)
-                except json.decoder.JSONDecodeError:
-                    output["qc_reports"] = reports
+            exit_status, reports = run_new_checkqc(
+                config_path,
+                runfolder_path,
+                self.downgrade_errors_for,
+                self.use_closest_read_length,
+                self.demultiplexer,
+            )
 
-                output["version"] = checkqc_version
-                output["exit_status"] = exit_status
+            output = {}
+            try:
+                output["qc_reports"] = json.loads(reports)
+            except json.decoder.JSONDecodeError:
+                output["qc_reports"] = reports
+
+            output["version"] = checkqc_version
+            output["exit_status"] = exit_status
+            return output
+
+        try:
+            try:
+                output = run_with_config(config_file)
+            except (ConfigurationError, KeyError) as error:
+                if override_config_file is None:
+                    raise
+                log.warning(
+                    "Could not use override config %s (%s); "
+                    "falling back to the web service config.",
+                    override_config_file,
+                    error,
+                )
+                output = run_with_config(self.qc_config_file)
 
             self.set_header("Content-Type", "application/json")
             self.write(output)
@@ -144,6 +192,8 @@ class WebApp(object):
 @click.option("--config", help="Path to the checkQC configuration file (optional)", type=click.Path())
 @click.option("--log_config", help="Path to the checkQC logging configuration file (optional)", type=click.Path())
 @click.option('--debug', is_flag=True, default=False, help="Enable debug mode.")
+@click.option("--override_config", help="Path to a configuration file which can be called in \
+              the command line to overrride the configuration file used when starting the web service. (optional)", type=click.Path())
 def start(monitor_path, port=9999, config=None, log_config=None, debug=False):
     webapp = WebApp()
     webapp.start_web_app(monitor_path, port, config, log_config, debug)
