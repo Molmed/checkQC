@@ -31,20 +31,20 @@ class QCReporter:
             downgrade_errors_for,
         )
         checker_configs = config["checkers"]
-
-        qc_reports = [
-            qc_report
-            for checker, checker_config in checker_configs.items()
+        
+        exit_status = 0
+        qc_reports = []
+        for checker, checker_config in checker_configs.items():
             for qc_report in getattr(checkQC.qc_checkers, handler2checker(checker))(
                 qc_data,
                 **checker_config
-            )
-        ]
-
-        if any(qc_report.type() == "error" for qc_report in qc_reports):
-            exit_status = 1
-        else:
-            exit_status = 0
+            ):
+                qc_reports.append(qc_report)
+                if qc_report.type() == "error":
+                    exit_status = 1
+                    log.error(qc_report) 
+                elif qc_report.type() == "warning":
+                    log.warning(qc_report)
 
         return exit_status, getattr(checkQC.views, config["view"])(
             checker_configs,

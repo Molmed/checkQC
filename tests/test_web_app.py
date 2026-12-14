@@ -3,8 +3,9 @@ from pathlib import Path
 import tornado.web
 from tornado.testing import *
 import json
+from unittest.mock import patch
 
-from checkQC.web_app import WebApp
+from checkQC.web_app import CheckQCHandler, WebApp
 from checkQC import __version__
 
 
@@ -27,6 +28,19 @@ class TestWebApp(AsyncHTTPTestCase):
     def test_qc_invalid_endpoint(self):
         response = self.fetch('/qc/foo')
         self.assertEqual(response.code, 404)
+
+    def test_unexpected_error_returns_500_with_output(self):
+        with patch.object(
+            CheckQCHandler,
+            "_run_check_qc",
+            side_effect=RuntimeError("unexpected failure"),
+        ):
+            response = self.fetch('/qc/170726_D00118_0303_BCB1TVANXX')
+
+        self.assertEqual(response.code, 500)
+        result = json.loads(response.body)
+        error_substring = "An error occurred while processing the QC request: unexpected failure \nTraceback"
+        self.assertIn(error_substring, result["reason"])
 
     def test_qc_downgrade_errors(self):
         response = self.fetch('/qc/170726_D00118_0303_BCB1TVANXX?downgrade=ReadsPerSampleHandler,UndeterminedPercentageHandler')

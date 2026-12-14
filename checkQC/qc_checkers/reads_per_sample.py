@@ -15,8 +15,8 @@ def reads_per_sample(
         or error_threshold < warning_threshold
     )
 
-    def _qualify_error(lane, number_of_samples, sample_id, cluster_count):
-        sample_reads = cluster_count / 10**6
+    def _qualify_error(lane, number_of_samples, sample_id, reads_pf):
+        sample_reads = reads_pf / 10**6
         data = {
             "lane": lane,
             "number_of_samples": number_of_samples,
@@ -25,7 +25,7 @@ def reads_per_sample(
             "qc_checker": "reads_per_sample",
         }
         msg = "Number of reads for sample {sample_id} on lane {lane} were too low: "\
-              "{sample_reads} M (threshold: {threshold} M)"
+              "{sample_reads:.3f} M (threshold: {threshold} M)"
 
         match sample_reads:
             case sample_reads if (
@@ -54,7 +54,7 @@ def reads_per_sample(
                 lane,
                 len(lane_data["reads_per_sample"]),
                 sample_data["sample_id"],
-                sample_data["cluster_count"],
+                sample_data["reads_pf"],
             )
         )
     ]
