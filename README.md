@@ -235,6 +235,26 @@ human operator.
 
 Views can be selected in the config file.
 
+BCLConvert index orientation requirements
+--------------------------------------
+
+CheckQC's unidentified index handler currently requires a specific BCLConvert configuration to correctly match unknown barcodes against sample indexes.
+
+The following settings must be present in the `[BCLConvert_Settings]` section of the sample sheet:
+
+```
+Index2ColumnReverseComplement,N
+RunInfoIndex2ReverseComplement,N
+```
+
+Additionally, i5 indexes must be provided in reverse-complement orientation.
+
+Other BCLConvert configurations may be valid for demultiplexing but can cause CheckQC to incorrectly identify unknown barcodes, since their orientation may differ from the indexes defined in the sample sheet.
+
+CheckQC logs a warning if the required settings are missing or have unexpected values.
+
+Note: CheckQC currently checks the configuration settings but does not verify the actual orientation of the supplied i5 sequences.
+
 Running CheckQC as a webservice
 -------------------------------
 

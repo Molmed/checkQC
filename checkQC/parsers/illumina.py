@@ -1,11 +1,14 @@
 import csv
 import pathlib
+import logging
 
 import interop
 from samshee.sectionedsheet import read_sectionedsheet
 
 from checkQC.run_type_recognizer import RunTypeRecognizer
 
+
+log = logging.getLogger(__name__)
 
 @classmethod
 def from_bclconvert(cls, runfolder_path, parser_config):
@@ -166,12 +169,38 @@ def _read_run_metadata(runfolder_path):
 
 def _read_samplesheet(runfolder_path):
     """
-    Parse `BCLConvert_Data` section of samplesheet
+    Parse `BCLConvert_Settings` and `BCLConvert_Data` sections of samplesheet.
+
+    Return Data section
 
     NOTE: column name can sometimes start with an uppercase letter.
     """
-    samplesheet = read_sectionedsheet(
-        runfolder_path / "SampleSheet.csv")["BCLConvert_Data"]
+
+    sections = read_sectionedsheet(runfolder_path / "SampleSheet.csv")
+
+    bclconvert_settings = sections.get("BCLConvert_Settings", [])
+
+    expected_settings = {
+        "Index2ColumnReverseComplement": "N",
+        "RunInfoIndex2ReverseComplement": "N",
+    }
+
+    for setting, expected_value in expected_settings.items():
+        if not any(
+            setting == key and value == expected_value
+            for key, value in bclconvert_settings.items()
+        ):
+            log.warning(
+                f"Missing or incorrect BCLConvert setting: {setting}={expected_value}. "
+                 "CheckQC's unidentified index handler requires "
+                 "Index2ColumnReverseComplement=N and "
+                 "RunInfoIndex2ReverseComplement=N, with i5 indexes provided "
+                 "in reverse-complement orientation. "
+                 "Other configurations may result in incorrect unidentified index results. "
+                 "See https://github.com/Molmed/checkQC/issues/141 for more information."
+            )
+
+    samplesheet = sections["BCLConvert_Data"]
 
     for i, row in enumerate(samplesheet):
         samplesheet[i] = {
