@@ -48,7 +48,7 @@ def test_run_downgrade_error(bcl2fastq_runfolder_path):
     assert app.run() == 0
 
 
-def test_run_new_checkqc(bclconvert_runfolder_path):
+def test_run_new_checkqc(bclconvert_runfolder_path, caplog):
     exit_status, reports = run_new_checkqc(
         None,
         bclconvert_runfolder_path,
@@ -62,6 +62,7 @@ def test_run_new_checkqc(bclconvert_runfolder_path):
 
     assert exit_status == 1
     assert reports + '\n' == expected_data
+    assert "Missing or incorrect BCLConvert setting" in caplog.text
 
 
 def test_bclconvert_and_bcl2fastq_qc(bclconvert_runfolder_path):

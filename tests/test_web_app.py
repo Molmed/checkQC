@@ -94,13 +94,16 @@ class TestWebAppReadLengthNotInConfig(AsyncHTTPTestCase):
             'exit_status'
         ]
 
-        response = self.fetch(
-            "/qc/200624_A00834_0183_BHMTFYTINY"
-            "?demultiplexer=bclconvert"
-            "&useClosestReadLength"
-        )
-        self.assertEqual(response.code, 200)
-        result = json.loads(response.body)
-        self.assertEqual(result["exit_status"], 1)
-        self.assertEqual(result["version"], __version__)
-        self.assertEqual(list(result.keys()), expected_keys)
+
+        with self.assertLogs(level="WARNING") as log:
+            response = self.fetch(
+                "/qc/200624_A00834_0183_BHMTFYTINY"
+                "?demultiplexer=bclconvert"
+                "&useClosestReadLength"
+            )
+            self.assertEqual(response.code, 200)
+            result = json.loads(response.body)
+            self.assertEqual(result["exit_status"], 1)
+            self.assertEqual(result["version"], __version__)
+            self.assertEqual(list(result.keys()), expected_keys)
+            self.assertTrue(any("Missing or incorrect BCLConvert setting" in message for message in log.output))
